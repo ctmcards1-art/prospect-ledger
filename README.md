@@ -7,8 +7,8 @@ Prospect rankings plus a daily minor league transaction wire. Stats, transaction
 - `ranking-config.json` holds the ranking formula's settings and the industry lists used for the consensus boost.
 - `player-notes.csv` holds your optional notes per player (Future Value grade, ETA, write-up).
 - `rankings.csv` is only used if automatic ranking is turned off.
-- `scripts/update.mjs` reads your rankings, looks up each player on MLB's Stats API, pulls his stats by level and recent transactions, and writes `site/data/site.json`.
-- The updater also pulls every player who appeared at an affiliated minor league level this season (several thousand) into `site/data/players.json`, using a handful of bulk calls per level.
+- `scripts/update.mjs` reads your rankings, looks up each player on MLB's Stats API, pulls his stats by level and recent transactions, and writes the full data to private storage. `scripts/build-preview.mjs` then writes the free preview to `site/data/site.json`.
+- The updater also pulls every player who appeared at an affiliated minor league level this season (several thousand) into `players.json`, using a handful of bulk calls per level.
 - `site/index.html` is the website. It shows the Top 150, a searchable and sortable **Players** directory of every minor leaguer, the Transaction Wire, and a page for each player. Ranked prospects get full career stats; everyone else gets the current season by level. Players on an affiliated roster who haven't played yet (recent draftees, injured players) also get a page.
 - `.github/workflows/update.yml` runs the updater on a schedule (daily in the offseason, every 30 minutes April through September) and publishes the site to GitHub Pages. It also runs whenever you change a file.
 
@@ -52,7 +52,7 @@ Every player in affiliated minor league baseball is scored, at every level and a
 
 ## Farm system rankings
 
-Every update also ranks all 30 organizations by how many players they have in the Top 150, with ties going to the system whose players rank higher (#1 = 150 points, #150 = 1 point). The **Farm Systems** page shows each team's count, how many are in the top 10 and top 50, daily movement, and its ranked prospects. The standings are free to view; the full list of each team's prospects is for subscribers. History is kept in `site/data/farm-history.json`.
+Every update also ranks all 30 organizations by how many players they have in the Top 150, with ties going to the system whose players rank higher (#1 = 150 points, #150 = 1 point). The **Farm Systems** page shows each team's count, how many are in the top 10 and top 50, daily movement, and its ranked prospects. The standings are free to view; the full list of each team's prospects is for subscribers. History is kept in `farm-history.json` in private storage.
 
 ## Team Top 20 lists
 
@@ -70,23 +70,33 @@ Search for `MiLB Report` in `site/index.html` and replace it (three places: the 
 
 MLB's Stats API is free but intended for individual, non-commercial use. Before charging for the site or running ads at scale, look into a licensed stats source. Never copy rankings or write-ups from other publications; the rankings and blurbs here should be your own.
 
-## Subscriptions (paywall)
+## Subscriptions
 
-Without access, visitors see the top 10 of the rankings, those players' pages and the "How the rankings work" page. Everything else (ranks 11-100, the Players directory, the Transaction Wire, other player pages) shows a "Subscribers only" box.
+$2.99 a month or $30 a year, paid through Stripe. Visitors see the top 10, those players' pages, the farm system standings, each team's #1, the 5 latest moves and "How the rankings work". Subscribers see everything.
 
-Subscribers sign in with the small key button in the bottom-right corner of every page. Entering the passcode unlocks that browser until they choose "Lock this device" in the same panel.
+**How it works**
+- `site/data/site.json` is only the free preview. The full data is kept in a private Supabase storage bucket (`site-data`), and the updater reads and writes it there.
+- People sign in with an email and password (Supabase Auth).
+- `supabase/functions/membership` is the server: it opens Stripe's payment page, records what Stripe says about each subscription, and gives out 60-second links to the full data, only to accounts that have paid.
+- If a card fails, access continues while Stripe retries it, and ends when Stripe cancels the subscription.
 
-Settings near the top of the script in `site/index.html`:
-- `PASS_HASH`: the SHA-256 hash of the subscriber passcode (the passcode itself isn't stored in the file). To change the passcode, hash the new one with any SHA-256 tool and paste the result here.
-- `SUBSCRIBE_URL`: your Stripe Payment Link. Until it's set, the box says "Subscriptions open soon."
-- `SUB_PRICE`: the price to show, e.g. `$6 / month`.
-- `FREE_RANKS`: how many ranked players are free.
+**Don't merge this into `main` until steps 1-5 are done.** If the settings are missing, the update stops with an error and the live site stays as it was.
 
-### Taking payments with Stripe
-1. Create a Stripe account and a recurring Product (for example monthly).
-2. Create a Payment Link for it. Under "After payment," choose "Show confirmation page" and put the passcode in the custom message, e.g. "Your MiLB Report passcode is ____. Tap the key in the bottom-right corner of the site to sign in."
-3. Paste the Payment Link into `SUBSCRIBE_URL` and set `SUB_PRICE`.
-4. When you change the passcode, update that confirmation message too.
+### Setup
+1. **Supabase.** Create a project. Run `supabase/migrations/20261222000000_memberships.sql` in the SQL Editor, and deploy the `membership` function with JWT verification off.
+2. **Stripe.** Create one product, "MiLB Report", with two recurring prices in USD: $2.99 monthly with lookup key `milb_monthly`, and $30.00 yearly with lookup key `milb_yearly`. Turn on the customer portal (Settings > Billing > Customer portal) with canceling allowed. Under Billing settings, have failed subscriptions cancel after the last retry.
+3. **Stripe webhook.** Add an endpoint at `https://YOUR-PROJECT.supabase.co/functions/v1/membership/webhook` for `customer.subscription.created`, `.updated`, `.deleted`, `.paused` and `.resumed`.
+4. **Keys.** Never put a secret key in this repo or in a chat.
+   - Supabase > Edge Functions > Secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`.
+   - GitHub > Settings > Secrets and variables > Actions: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
+   - `site/index.html`: `SUPABASE_URL` and `SUPABASE_KEY` (the *publishable* key, which is safe to be public).
+5. **Login emails.** Supabase's built-in email only reaches your own team, so password resets won't reach customers. Connect an email sender (for example Resend) under Authentication > SMTP. In Authentication > URL Configuration, set the Site URL to `https://milbreport.com` and add it as a redirect URL.
+6. **Try it with Stripe's test keys first** (test card 4242 4242 4242 4242), then swap in the live key, the live webhook secret and live copies of the two prices. Clear the `memberships` table when you switch.
+
+### Changing things
+- Free preview size: `FREE_RANKS` and `FREE_MOVES` in `scripts/build-preview.mjs`.
+- Prices: change `PLANS` in both `supabase/functions/membership/app.js` and `site/index.html`, and the prices in Stripe. The server refuses to charge a price that doesn't match.
+- Tests: `node --test test/*.test.mjs`. They run before every update.
 
 ### Limits
-GitHub Pages only serves static files, so this gate runs in the visitor's browser. Everyone shares one passcode, it can be passed around, and canceling a subscription doesn't remove access. The data files (`site/data/*.json`) and this repository are public, so anyone technical can read the content directly. A real paywall needs a host that checks each subscriber's login before serving data, such as Netlify or Vercel with a membership service connected to Stripe. Also check MLB's data terms before charging: the free Stats API is meant for non-commercial use.
+Older copies of the full data remain in this repo's public history, and the formula and updater code are public. Making the repo private fixes both, but GitHub Pages on a private repo needs a paid GitHub plan.

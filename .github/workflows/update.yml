@@ -36,14 +36,35 @@ jobs:
         with:
           node-version: 20
 
+      - name: Run the tests
+        run: node --test test/*.test.mjs
+
+      # The full data lives in private storage. Only the free preview goes in site/data.
+      - name: Get the private data
+        run: node scripts/private-data.mjs pull
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+
       - name: Pull latest stats and transactions from MLB
         run: node scripts/update.mjs
+        env:
+          OUT_DIR: private-data
 
-      - name: Save the new data to the repo
+      - name: Save the private data
+        run: node scripts/private-data.mjs push
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+
+      - name: Build the free preview
+        run: node scripts/build-preview.mjs
+
+      - name: Save the free preview to the repo
         run: |
           git config user.name "prospect-ledger-bot"
           git config user.email "prospect-ledger-bot@users.noreply.github.com"
-          git add site/data
+          git add -A site/data
           if git diff --staged --quiet; then exit 0; fi
           git commit -m "Update prospect data [skip ci]"
           # If someone pushed while this run was working, catch up and retry

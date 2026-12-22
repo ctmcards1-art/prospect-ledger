@@ -164,18 +164,27 @@ tr:last-child td{border-bottom:0}
 .gate .hint{font-size:.88rem;margin:16px auto 0}
 .gate .signin{all:unset;cursor:pointer;color:var(--pine);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .gate .signin:focus-visible{outline:2px solid var(--flag);outline-offset:2px}
-.keydock{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-.keybtn{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);opacity:.8;cursor:pointer;display:grid;place-items:center;padding:0}
-.keybtn:hover,.keybtn[aria-expanded="true"]{opacity:1;color:var(--pine)}
-.keybtn.on{color:var(--up);opacity:.75}
-.keypanel{background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 28px rgb(0 0 0 / .2);padding:12px 14px;width:250px;max-width:calc(100vw - 32px);font-size:.88rem}
-.keypanel label{display:block;font-size:.85rem;font-weight:600;color:var(--muted);margin-bottom:6px}
-.keypanel .row{display:flex;gap:6px}
-.keypanel input{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink)}
-.keypanel button{font-weight:600;background:var(--pine);color:var(--pine-ink);border:0;border-radius:3px;padding:7px 10px;cursor:pointer}
-.keypanel p{margin:0 0 8px}
-.keypanel .err{color:var(--down);font-size:.8rem;margin:6px 0 0;min-height:1em}
-.lock-link{background:none;border:0;color:var(--muted);font-size:.8rem;cursor:pointer;text-decoration:underline;padding:0}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px}
+.gate .plan{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:96px;padding:12px;border:2px solid var(--pine);border-radius:4px;text-align:center}
+.gate .plan b{font-family:var(--f-display);font-weight:400;font-size:1.7rem;line-height:1.1}
+.gate .plan span{font-size:.86rem;color:var(--muted)}
+.gate .plan:hover{background:var(--sunk)}
+.gate .plan.best{background:var(--sea);border-color:var(--sea);color:var(--sea-ink)}
+.gate .plan.best b{color:var(--pole)} .gate .plan.best span{color:var(--sea-muted)}
+.gate .plan.best:hover{background:var(--sea-2)}
+.gate .plan:focus-visible{outline:2px solid var(--flag);outline-offset:2px}
+.gate .plan[disabled]{opacity:.6;cursor:default}
+.acct{max-width:440px;text-align:left}
+.acct h3{text-align:left}
+.gate.acct form{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.acct label{font-size:.88rem;font-weight:600;margin-top:8px}
+.gate.acct input{width:100%;font-size:1rem}
+.gate.acct form button{margin-top:16px;padding:11px 16px}
+.gate.acct p{margin-left:0;margin-right:0}
+.note{border-left:4px solid var(--flag);background:var(--sunk);padding:9px 12px;font-size:.92rem;margin:0 0 16px}
+.gate .note{color:var(--ink);max-width:none;text-align:left}
+.note.bad{border-color:var(--down)}
+@media (max-width:420px){.plans{grid-template-columns:1fr}}
 .farm-row{display:grid;grid-template-columns:52px 1fr;gap:4px 18px;padding:18px;border-bottom:1px solid var(--line)}
 .farm-row:last-child{border-bottom:0}
 
@@ -225,6 +234,7 @@ footer{border-top:1px solid var(--line);padding-block:20px 36px;font-size:.84rem
         <a href="#farm" data-nav="farm">Farm systems</a>
         <a href="#players" data-nav="players">Players</a>
         <a href="#wire" data-nav="wire">Transaction wire</a>
+        <a href="#account" data-nav="account" id="nav-account">Sign in</a>
       </nav>
     </div>
   </div>
@@ -232,13 +242,6 @@ footer{border-top:1px solid var(--line);padding-block:20px 36px;font-size:.84rem
 </div></header>
 <div class="wrap"><div id="preview-note" class="preview" hidden></div></div>
 <main class="wrap" id="main" tabindex="-1"></main>
-<div class="keydock">
-  <div class="keypanel" id="keypanel" hidden>
-    <form id="key-form"><label for="key-code">Subscriber passcode</label><div class="row"><input id="key-code" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit">Unlock</button></div><p class="err" id="key-err" role="alert"></p></form>
-    <div id="key-on" hidden><p>Unlocked on this device.</p><button type="button" id="key-lock">Lock this device</button></div>
-  </div>
-  <button class="keybtn" id="keybtn" type="button" aria-label="Subscriber sign-in" aria-expanded="false" aria-controls="keypanel"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="M17 6l3 3"/><path d="M14.5 8.5l2 2"/></svg></button>
-</div>
 <footer class="wrap">Stats and transactions from MLB's public Stats API, refreshed automatically. Rankings are the site's own, built with a <a href="#method">published formula</a>; MLB Pipeline's 2026 lists are used to decide which players are considered.</footer>
 
 <script>
@@ -253,74 +256,146 @@ let DATA = null;
 let filt = { q:"", org:"", kind:"" };
 let wireRankedOnly = false;
 
-// ---------- Subscriptions ----------
-// Browser-side gate on a static site: it hides content from casual visitors, but the data files are public.
-// See README for how subscribers get the passcode and how to make this a real paywall.
-const PASS_HASH = "6f9a9c5aa19fd6b8df701efada561641087ded4367b881926edb16cdd8f2ed7a"; // SHA-256 of the subscriber passcode
-const SUBSCRIBE_URL = "";   // paste your Stripe Payment Link here to turn on the Subscribe button
-const SUB_PRICE = "";       // e.g. "$6 / month" - shown on the subscribe box when set
-const FREE_RANKS = 10;      // how many of the Top 100 non-subscribers can see
-const ACCESS_KEY = "milb-access";
-let unlocked = false;
-try { unlocked = localStorage.getItem(ACCESS_KEY) === PASS_HASH; } catch (e) {}
-// SHA-256: uses the browser's built-in version when available, otherwise a plain-JavaScript fallback
-// (some phones and locally opened files don't provide crypto.subtle)
-function sha256js(str){
-  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-  const bytes=[...unescape(encodeURIComponent(str))].map(c=>c.charCodeAt(0));
-  const bitLen=bytes.length*8; bytes.push(0x80); while(bytes.length%64!==56) bytes.push(0);
-  for(let i=7;i>=0;i--) bytes.push(i>=4?0:(bitLen>>>(i*8))&0xff);
-  let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-  const r=(x,n)=>(x>>>n)|(x<<(32-n)), w=new Array(64);
-  for(let o=0;o<bytes.length;o+=64){
-    for(let i=0;i<16;i++) w[i]=(bytes[o+4*i]<<24)|(bytes[o+4*i+1]<<16)|(bytes[o+4*i+2]<<8)|bytes[o+4*i+3];
-    for(let i=16;i<64;i++){ const s0=r(w[i-15],7)^r(w[i-15],18)^(w[i-15]>>>3), s1=r(w[i-2],17)^r(w[i-2],19)^(w[i-2]>>>10); w[i]=(w[i-16]+s0+w[i-7]+s1)|0; }
-    let [a,b,c,d,e,f,g,h]=H;
-    for(let i=0;i<64;i++){ const t1=(h+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+w[i])|0, t2=((r(a,2)^r(a,13)^r(a,22))+((a&b)^(a&c)^(b&c)))|0; h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0; }
-    H=[H[0]+a,H[1]+b,H[2]+c,H[3]+d,H[4]+e,H[5]+f,H[6]+g,H[7]+h].map(x=>x|0);
+// ---------- Accounts and subscriptions ----------
+// Visitors only ever receive the free preview (data/site.json). The full data is in private storage,
+// and the server hands it over only to a signed-in account with a paid subscription. See README.
+const SUPABASE_URL = "";  // e.g. "https://abcd1234.supabase.co"
+const SUPABASE_KEY = "";  // the "publishable" key (safe to be public)
+const PLANS = { yearly:["$30 / year","Save 16%"], monthly:["$2.99 / month","Billed monthly"] };
+const OPEN = !!(SUPABASE_URL && SUPABASE_KEY);
+let session = null, member = null, unlocked = false, previewData = null;
+let mode = "signup", busy = false, notice = null, wantPlan = null;
+try { session = JSON.parse(localStorage.getItem("milb-session")); } catch (e) {}
+const total = ()=> DATA.totals?.ranked || (DATA.rankings||[]).length || 150;
+
+function saveSession(s){
+  session = s && s.access_token ? { access_token:s.access_token, refresh_token:s.refresh_token, expires_at:s.expires_at || Math.floor(Date.now()/1000)+(+s.expires_in||3600), email:s.user?.email || session?.email || "" } : null;
+  try { session ? localStorage.setItem("milb-session", JSON.stringify(session)) : localStorage.removeItem("milb-session"); } catch (e) {}
+}
+async function call(url, opt){
+  let r;
+  try { r = await fetch(url, opt); } catch (e) { throw Object.assign(new Error("Couldn't connect. Check your internet and try again."), {status:0}); }
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) throw Object.assign(new Error(j.error_description || j.msg || j.message || j.error || "Something went wrong. Please try again."), {status:r.status, code:j.error_code||j.code});
+  return j;
+}
+const getJson = (url)=> call(url, {cache:"no-store"});
+const auth = (method, path, body, token)=> call(`${SUPABASE_URL}/auth/v1/${path}`, { method, headers:{ apikey:SUPABASE_KEY, "Content-Type":"application/json", ...(token?{Authorization:`Bearer ${token}`}:{}) }, body:body?JSON.stringify(body):undefined });
+let refreshing = null;
+async function token(){
+  if (!session) throw Object.assign(new Error("Please sign in."), {status:401});
+  if (session.expires_at - 60 > Date.now()/1000) return session.access_token;
+  // Another tab may have refreshed already
+  try { const s = JSON.parse(localStorage.getItem("milb-session")); if (s && s.expires_at - 60 > Date.now()/1000) { session = s; return s.access_token; } } catch (e) {}
+  refreshing ||= auth("POST","token?grant_type=refresh_token",{refresh_token:session.refresh_token}).then(saveSession).finally(()=>{ refreshing=null; });
+  await refreshing;
+  return session.access_token;
+}
+async function api(method, path, body){
+  return call(`${SUPABASE_URL}/functions/v1/membership/${path}`, { method, headers:{ apikey:SUPABASE_KEY, Authorization:`Bearer ${await token()}`, "Content-Type":"application/json" }, body:body?JSON.stringify(body):undefined });
+}
+function lock(){ unlocked=false; member=null; ALL=null; allFailed=false; if (previewData) DATA=previewData; }
+function signOut(){
+  const t = session?.access_token;
+  saveSession(null); lock();
+  if (t) auth("POST","logout?scope=local",null,t).catch(()=>{});
+}
+// Looks up the subscription and, if it's paid, swaps the preview for the full data
+async function refreshMember(){
+  if (!OPEN || !session) return;
+  try {
+    member = await api("GET","status");
+    if (member.active) { const c = await api("GET","content"); DATA = await getJson(c.site); unlocked = true; }
+    else { const m = member; lock(); member = m; }
+  } catch (e) {
+    if (e.status===401 || e.status===400 || e.status===403) { saveSession(null); lock(); mode="signin"; notice={text:"You've been signed out. Please sign in again."}; }
+    else notice = {bad:true, text:"Couldn't load your subscription. "+e.message};
   }
-  return H.map(x=>(x>>>0).toString(16).padStart(8,"0")).join("");
 }
-async function sha256(t){
-  try { if (window.crypto && crypto.subtle) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); } } catch (e) {}
-  return sha256js(t);
+async function startCheckout(plan){
+  if (!session) { wantPlan=plan; mode="signup"; if (location.hash==="#account") render(); else location.hash="account"; return; }
+  busy=true; render();
+  try { const r = await api("POST","checkout",{plan}); location.href = r.url; }
+  catch (e) { busy=false; if (e.status===409) await refreshMember(); notice={bad:true,text:e.message}; render(); }
 }
+function plansHtml(){
+  if (!OPEN) return `<span class="soon">Subscriptions open soon</span>`;
+  return `<div class="plans">${Object.entries(PLANS).map(([k,[p,s]])=>`<button type="button" class="plan${k==="yearly"?" best":""}" data-plan="${k}"${busy?" disabled":""}><b>${p}</b><span>${s}</span></button>`).join("")}</div>
+    <p class="hint">Renews automatically until you cancel. Cancel anytime from your account.</p>`;
+}
+const noteHtml = ()=> notice ? `<p class="note${notice.bad?" bad":""}" role="status">${esc(notice.text)}</p>` : "";
 function gateHtml(what){
   return `<div class="gate" id="gate">
-    <h3>Subscribers only</h3>
+    ${noteHtml()}<h3>Subscribers only</h3>
     <p>${esc(what)} is part of a ${esc(SITE_NAME)} subscription.</p>
-    <ul><li>The full Top ${(DATA.rankings||[]).length||150} with score breakdowns</li><li>A page for every minor leaguer</li><li>The daily transaction wire</li></ul>
-    ${SUB_PRICE ? `<div class="price">${esc(SUB_PRICE)}</div>` : ""}
-    ${SUBSCRIBE_URL ? `<a class="sub" href="${esc(SUBSCRIBE_URL)}" target="_blank" rel="noopener">Subscribe</a>` : `<span class="soon">Subscriptions open soon</span>`}
-    <p class="hint">Already subscribed? <button type="button" class="signin" id="gate-signin">Sign in</button></p>
+    <ul><li>The full Top ${total()} with score breakdowns</li><li>Every team's Top 20</li><li>A page for every minor leaguer</li><li>The full transaction wire</li></ul>
+    ${plansHtml()}
+    ${OPEN && !session ? `<p class="hint">Already subscribed? <button type="button" class="signin" data-mode="signin">Sign in</button></p>` : ""}
   </div>`;
 }
-function bindGate(){
-  document.querySelectorAll(".farm-signin").forEach(x=>x.addEventListener("click", ()=>{ $("#keypanel").hidden=false; $("#keybtn").setAttribute("aria-expanded","true"); $("#key-code").focus(); }));
-  const b=$("#gate-signin");
-  if (b) b.addEventListener("click", ()=>{ $("#keypanel").hidden=false; $("#keybtn").setAttribute("aria-expanded","true"); $("#key-code").focus(); });
+function viewAccount(){
+  if (!OPEN) return gateHtml("The full site");
+  const field = (id,label,type,ac,extra="")=>`<label for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" autocomplete="${ac}" required ${extra}>`;
+  const pw = (label)=>field("password",label,"password","new-password",'minlength="8"');
+  const btn = (t)=>`<button type="submit"${busy?" disabled":""}>${busy?"One moment…":t}</button>`;
+  const link = (m,t)=>`<button type="button" class="signin" data-mode="${m}">${t}</button>`;
+  const box = (title,body)=>`<div class="gate acct">${noteHtml()}<h3>${title}</h3>${body}</div>`;
+  if (mode==="newpass" && session) return box("Choose a new password",`<form data-auth>${pw("New password (8 or more characters)")}${btn("Save password")}</form>`);
+  if (session) {
+    const day = member?.periodEnd ? new Date(member.periodEnd).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}) : "";
+    const out = `<p class="hint">Signed in as ${esc(session.email)}. <button type="button" class="signin" id="signout">Sign out</button></p>`;
+    if (!member) return box("Your account",`<p>${busy?"Checking your subscription…":"We couldn't check your subscription. Refresh the page to try again."}</p>${out}`);
+    if (!member.active) return `<div class="gate">${noteHtml()}<h3>Choose a plan</h3><p>One subscription unlocks the whole site.</p>${plansHtml()}${out}</div>`;
+    const when = member.status==="past_due" ? "Your last payment didn't go through. Update your card to keep access." : !day ? "" : member.cancels ? `Your subscription is canceled. You have access until ${day}.` : `Renews ${day}.`;
+    return box("Your account",`<p><b>${PLANS[member.plan]?.[0]||"Subscribed"}</b><br>${when}</p><button type="button" id="billing"${busy?" disabled":""}>Update card or cancel</button>${out}`);
+  }
+  const email = field("email","Email","email","email");
+  if (mode==="forgot") return box("Reset your password",`<p>We'll email you a link to choose a new one.</p><form data-auth>${email}${btn("Email me a link")}</form><p class="hint">${link("signin","Back to sign in")}</p>`);
+  if (mode==="signin") return box("Sign in",`<form data-auth>${email}${field("password","Password","password","current-password")}${btn("Sign in")}</form><p class="hint">${link("forgot","Forgot your password?")}</p><p class="hint">New here? ${link("signup","Create an account")}</p>`);
+  return box("Create your account",`<p>${wantPlan?`Next you'll pay for the ${wantPlan} plan (${PLANS[wantPlan][0]}) on Stripe's secure page.`:"Create an account, then pick a plan."}</p><form data-auth>${email}${pw("Password (8 or more characters)")}${btn(wantPlan?"Continue to payment":"Create account")}</form><p class="hint">Already have an account? ${link("signin","Sign in")}</p>`);
 }
-function setUnlocked(on){
-  unlocked = on;
-  try { on ? localStorage.setItem(ACCESS_KEY, PASS_HASH) : localStorage.removeItem(ACCESS_KEY); } catch (e) {}
+async function submitAuth(form){
+  const email = form.elements.email?.value.trim(), password = form.elements.password?.value;
+  const back = encodeURIComponent(location.origin + location.pathname);
+  busy=true; notice=null;
+  const b=form.querySelector("button"); b.disabled=true; b.textContent="One moment…";
+  try {
+    if (mode==="newpass") { await auth("PUT","user",{password},await token()); mode="signin"; notice={text:"Your new password is saved."}; }
+    else if (mode==="forgot") { await auth("POST",`recover?redirect_to=${back}`,{email}); mode="signin"; notice={text:`If ${email} has an account, a reset link is on its way.`}; }
+    else {
+      const r = mode==="signup" ? await auth("POST",`signup?redirect_to=${back}`,{email,password}) : await auth("POST","token?grant_type=password",{email,password});
+      if (r.access_token) { saveSession(r); await refreshMember(); }
+      else { mode="signin"; notice={text:`Check ${email} for a link to confirm your account, then sign in.`}; }
+    }
+  } catch (e) {
+    notice = {bad:true, text: e.code==="user_already_exists" ? "That email already has an account. Sign in instead." : e.code==="invalid_credentials" ? "That email and password don't match." : e.message};
+    if (e.code==="user_already_exists") mode="signin";
+    busy=false; render();
+    const f=$("#email"); if (f && email) f.value=email;
+    return;
+  }
+  busy=false;
+  const plan = wantPlan;
+  if (plan && session) { wantPlan=null; if (member && !member.active) return startCheckout(plan); }
   render();
 }
-function syncKey(){
-  const b=$("#keybtn"); if(!b) return;
-  b.classList.toggle("on", unlocked);
-  b.setAttribute("aria-label", unlocked ? "Subscriber access: unlocked" : "Subscriber sign-in");
-  $("#key-form").hidden = unlocked;
-  $("#key-on").hidden = !unlocked;
+function bindAccount(){
+  const n=$("#nav-account"); n.textContent = session ? "Account" : OPEN ? "Sign in" : "Subscribe";
+  document.querySelectorAll("[data-plan]").forEach(b=>b.addEventListener("click",()=>startCheckout(b.dataset.plan)));
+  document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{ mode=b.dataset.mode; notice=null; if (location.hash==="#account") render(); else location.hash="account"; }));
+  const f=document.querySelector("form[data-auth]"); if (f) f.addEventListener("submit",e=>{ e.preventDefault(); if (!busy) submitAuth(f); });
+  const o=$("#signout"); if (o) o.addEventListener("click",()=>{ signOut(); mode="signin"; notice={text:"You're signed out."}; showCounts(); render(); });
+  const p=$("#billing"); if (p) p.addEventListener("click",async()=>{ busy=true; render(); try { location.href=(await api("POST","portal")).url; } catch(e){ busy=false; notice={bad:true,text:e.message}; render(); } });
 }
+
 let ALL = null, allLoading = null, allFailed = false;
 let dir = { q:"", org:"", level:"", kind:"H", sort:"pa", desc:true, show:100 };
 function loadAll(){
   if (ALL || allLoading) return allLoading;
-  allLoading = fetch("data/players.json",{cache:"no-cache"})
-    .then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
+  allLoading = api("GET","content").then(c=>getJson(c.players))
     .then(d=>{ ALL = d; })
     .catch(()=>{ allFailed = true; ALL = {players:{},orgs:{}}; })
-    .finally(()=>render());
+    .finally(()=>{ allLoading = null; render(); });
   return allLoading;
 }
 const lineOf = (p)=> p.total || p.byLevel?.[p.byLevel.length-1]?.line || null;
@@ -352,7 +427,7 @@ function viewTop(){
   const list = R.filter(r=>(!filt.org||r.org===filt.org)
     && (!filt.kind || (filt.kind==="P" ? r.pos==="P" : r.pos!=="P"))
     && (!q || r.name.toLowerCase().includes(q) || (r.orgName||"").toLowerCase().includes(q)));
-  const top = `Top ${R.length}`;
+  const top = `Top ${total()}`;
   return `<div class="sec-head">
     <div><h2 class="sec">${top} Prospects</h2><p>Ranked every day by a published formula built on level, age and production. <a href="#method">How the rankings work</a>. Arrows show movement since the last update.</p></div>
     <div class="filters">
@@ -361,7 +436,7 @@ function viewTop(){
       <select id="f-kind" aria-label="Position group"><option value="">Hitters &amp; pitchers</option><option value="H"${filt.kind==="H"?" selected":""}>Hitters</option><option value="P"${filt.kind==="P"?" selected":""}>Pitchers</option></select>
     </div>
   </div>
-  ${(()=>{ const locked = !unlocked; const shown = locked ? list.filter(r=>r.rank<=FREE_RANKS) : list; const hidden = locked ? list.filter(r=>r.rank>FREE_RANKS) : []; return `
+  ${(()=>{ const locked = !unlocked; const shown = list; return `
   <div class="ledger">${shown.length ? shown.map(r=>`
     <a class="ledger-row" href="${r.id?`#p-${r.id}`:"#top100"}">
       <div><span class="rk${r.rank<=10?" top":""}">${r.rank}</span>${move(r)}</div>
@@ -371,8 +446,8 @@ function viewTop(){
         ${r.blurb?`<p class="blurb">${esc(r.blurb)}</p>`:""}
       </div>
       <div class="line">${summaryLine(r.summary)}</div>
-    </a>`).join("") : (hidden.length ? "" : `<div class="empty">No ranked players match those filters.</div>`)}</div>
-  ${hidden.length ? `<div class="lockfade" aria-hidden="true"><div class="ledger">${hidden.slice(0,3).map(r=>`<div class="ledger-row"><div><span class="rk">${r.rank}</span></div><div class="who"><div class="nm">Subscriber ranking</div><div class="meta">Unlock to see</div></div><div class="line"></div></div>`).join("")}</div></div>${gateHtml(`The rest of the Top ${R.length}`)}` : ""}`; })()}`;
+    </a>`).join("") : `<div class="empty">${locked?`No one in the free top ${DATA.freeRanks} matches. Subscribers can search all ${total()}.`:"No ranked players match those filters."}</div>`}</div>
+  ${locked ? `<div class="lockfade" aria-hidden="true"><div class="ledger">${[1,2,3].map(n=>`<div class="ledger-row"><div><span class="rk">${DATA.freeRanks+n}</span></div><div class="who"><div class="nm">Subscriber ranking</div><div class="meta">Unlock to see</div></div><div class="line"></div></div>`).join("")}</div></div>${gateHtml(`The rest of the Top ${total()}`)}` : ""}`; })()}`;
 }
 function emptyRankings(){
   return `<div class="empty"><h3>Rankings coming soon</h3>
@@ -381,13 +456,13 @@ function emptyRankings(){
 
 // ---------- Wire ----------
 function viewWire(){
-  if (!ALL) loadAll();
+  if (unlocked && !ALL) loadAll();
   const rankOf = Object.fromEntries((DATA.rankings||[]).filter(r=>r.id).map(r=>[r.id,r.rank]));
-  let tx = DATA.transactions || [];
-  if (wireRankedOnly) tx = tx.filter(t=>rankOf[t.playerId]);
+  let tx = (unlocked ? DATA.transactions : DATA.latestMoves) || [];
+  if (unlocked && wireRankedOnly) tx = tx.filter(t=>rankOf[t.playerId]);
   const head = `<div class="sec-head">
     <div><h2 class="sec">Transaction Wire</h2><p>Promotions, call-ups, trades and roster moves across the minors, plus every move involving a ranked prospect. Updated automatically.</p></div>
-    <div class="filters"><label class="toggle"><input type="checkbox" id="f-ranked"${wireRankedOnly?" checked":""}> Ranked prospects only</label></div>
+    ${unlocked?`<div class="filters"><label class="toggle"><input type="checkbox" id="f-ranked"${wireRankedOnly?" checked":""}> Ranked prospects only</label></div>`:""}
   </div>`;
   if (!tx.length) return head + `<div class="empty"><h3>No moves yet</h3><p>${wireRankedOnly?"None of your ranked prospects have moved in the last 90 days.":"The wire fills in on the next update."}</p></div>`;
   const days = {};
@@ -399,7 +474,7 @@ function viewWire(){
     const hasPage = rk || (ALL && ALL.players && ALL.players[t.playerId]);
     const name = hasPage ? `<a href="#p-${t.playerId}">${esc(t.player)}</a>` : esc(t.player);
     return `<div class="tx"><span class="kind ${kindCls}">${esc(t.type)}</span><div class="what">${rk?`<span class="rkbadge">#${rk}</span>`:""}<span class="pl">${name}</span><span class="path">${path}</span><span class="desc">${esc(t.description)}</span></div></div>`;
-  }).join("")}</section>`).join("");
+  }).join("")}</section>`).join("") + (unlocked ? "" : gateHtml("The full transaction wire"));
 }
 
 // ---------- Player ----------
@@ -443,7 +518,7 @@ function viewPlayer(id){
 // ---------- Farm systems ----------
 function viewFarm(){
   const F = DATA.farm || [];
-  const N = (DATA.rankings||[]).length || 150;
+  const N = total();
   const head = `<div class="sec-head"><div><h2 class="sec">Farm System Rankings</h2><p>All 30 organizations, ranked by how many players they have in the Top ${N}. Ties go to the system whose prospects rank higher. Updates every time the Top ${N} does.</p></div></div>`;
   if (!F.length) return head + `<div class="empty"><h3>Coming with the next update</h3><p>Farm system rankings fill in the next time the Top ${N} is calculated.</p></div>`;
   const max = Math.max(...F.map(f=>f.count), 1);
@@ -460,7 +535,7 @@ function viewFarm(){
     const best = f.players[0];
     const list = !f.players.length ? `<span class="none">No players in the Top ${N}</span>`
       : unlocked ? f.players.map(chip).join("")
-      : `${chip(best)}${f.players.length>1 ? `<span class="locked-more">+${f.players.length-1} more. <button type="button" class="signin farm-signin">Subscribers see the full list</button></span>` : ""}`;
+      : `${chip(best)}${f.count>1 ? `<span class="locked-more">+${f.count-1} more. <a class="farm-signin" href="#account">Subscribers see the full list</a></span>` : ""}`;
     return `<div class="farm-row" id="farm-${esc(f.org)}">
       <div class="farm-rk"><span class="rk">${f.rank}</span>${mv(f)}</div>
       <div class="farm-main">
@@ -482,10 +557,10 @@ function viewTeam(org){
   if (!orgs.length) return `<a class="back" href="#farm">Farm systems</a><div class="empty"><h3>Coming with the next update</h3><p>Team lists fill in the next time the rankings are calculated.</p></div>`;
   const t = T[org] || orgs[0];
   const farmRow = (DATA.farm||[]).find(f=>f.org===t.org);
-  const size = t.list.length;
+  const size = t.size ?? t.list.length;
   const picker = `<select id="team-pick" aria-label="Choose a team">${orgs.map(o=>`<option value="${esc(o.org)}"${o.org===t.org?" selected":""}>${esc(o.name)}</option>`).join("")}</select>`;
   const head = `<a class="back" href="#farm">Farm systems</a>
-    <div class="sec-head"><div><h2 class="sec">${esc(t.name)} Top ${size||20}</h2><p>${farmRow?`Farm system rank: <b>#${farmRow.rank}</b>, with ${farmRow.count} in the Top ${(DATA.rankings||[]).length}. `:""}Ranked by the same formula as the overall list. <a href="#method">How the rankings work</a>.</p></div><div class="filters">${picker}</div></div>`;
+    <div class="sec-head"><div><h2 class="sec">${esc(t.name)} Top ${size||20}</h2><p>${farmRow?`Farm system rank: <b>#${farmRow.rank}</b>, with ${farmRow.count} in the Top ${total()}. `:""}Ranked by the same formula as the overall list. <a href="#method">How the rankings work</a>.</p></div><div class="filters">${picker}</div></div>`;
   if (!size) return head + `<div class="empty">No ranked prospects for this organization yet.</div>`;
   const line = (x)=> x.pitcher
     ? `${esc(x.line.era??"—")} ERA&ensp;${x.line.kPct??"—"}% K&ensp;${x.line.bbPct??"—"}% BB&ensp;${esc(x.line.ip??"—")} IP`
@@ -643,24 +718,19 @@ function render(){
   if (h.startsWith("p-")) {
     const pid = h.slice(2);
     if (DATA.players?.[pid]) { html = viewPlayer(pid); nav = "top100"; }
-    else { html = viewIndexPlayer(pid); nav = "players"; }
+    else { html = unlocked ? viewIndexPlayer(pid) : gateHtml("This player page"); nav = "players"; }
   }
   else if (h === "wire") html = viewWire();
-  else if (h === "players") html = viewPlayers();
+  else if (h === "players") html = unlocked ? viewPlayers() : gateHtml("The players directory");
   else if (h === "farm") html = viewFarm();
   else if (h.startsWith("t-")) { html = viewTeam(h.slice(2)); nav = "farm"; }
   else if (h === "method") { html = viewMethod(); nav = "top100"; }
+  else if (h === "account") html = viewAccount();
   else { html = viewTop(); nav = "top100"; }
-  const free = h==="top100" || h==="" || h==="method" || h==="farm" || h.startsWith("t-") || (h.startsWith("p-") && (DATA.rankings||[]).some(r=>String(r.id)===h.slice(2) && r.rank<=FREE_RANKS));
-  if (!unlocked && !free) {
-    const label = h==="wire" ? "The transaction wire" : h==="players" ? "The players directory" : "This player page";
-    html = gateHtml(label);
-  }
   $("#main").innerHTML = html;
   document.querySelectorAll("[data-nav]").forEach(a=>{ if(a.dataset.nav===nav) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   bind();
-  bindGate();
-  syncKey();
+  bindAccount();
 }
 function bind(){
   const q=$("#f-q"), o=$("#f-org"), k=$("#f-kind"), rk=$("#f-ranked");
@@ -682,38 +752,46 @@ function bind(){
     render();
   }));
 }
-window.addEventListener("hashchange", ()=>{ render(); window.scrollTo(0,0); });
-// Corner key: subscriber sign-in
-(function(){
-  const btn=$("#keybtn"), panel=$("#keypanel");
-  const close=()=>{ panel.hidden=true; btn.setAttribute("aria-expanded","false"); };
-  btn.addEventListener("click", ()=>{ const open=panel.hidden; panel.hidden=!open; btn.setAttribute("aria-expanded", String(open)); if(open && !unlocked) $("#key-code").focus(); });
-  document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !panel.hidden){ close(); btn.focus(); } });
-  $("#key-form").addEventListener("submit", async e=>{
-    e.preventDefault();
-    const v=$("#key-code").value.trim();
-    if (await sha256(v) === PASS_HASH) { $("#key-code").value=""; $("#key-err").textContent=""; setUnlocked(true); close(); }
-    else { $("#key-err").textContent="That passcode didn't work."; }
-  });
-  $("#key-lock").addEventListener("click", ()=>{ setUnlocked(false); close(); });
-})();
+window.addEventListener("hashchange", ()=>{ if (!DATA) return; notice = null; render(); window.scrollTo(0,0); });
+function showCounts(){
+  const up = new Date(DATA.updated);
+  $("#dl-left").textContent = `Updated ${up.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}`;
+  $("#dl-right").textContent = `${DATA.season} season, ${total()} ranked, ${DATA.totals?.moves ?? (DATA.transactions||[]).length} moves on the wire`;
+  $("#nav-top").textContent = `Top ${total()}`;
+}
+// Coming back from the Back button on Stripe's page can restore the page mid-click
+window.addEventListener("pageshow", e=>{ if (e.persisted && busy) { busy=false; render(); } });
 
-fetch("data/site.json", {cache:"no-cache"})
-  .then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
-  .then(d=>{
-    DATA = d;
-    const up = new Date(d.updated);
-    $("#dl-left").textContent = `Updated ${up.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}`;
-    $("#dl-right").textContent = `${d.season} season, ${(d.rankings||[]).length} ranked, ${(d.transactions||[]).length} moves on the wire`;
-    if ((d.rankings||[]).length) $("#nav-top").textContent = `Top ${d.rankings.length}`;
-    if (d.preview) { const n=$("#preview-note"); n.textContent=d.preview; n.hidden=false; }
-    render();
-  })
-  .catch(()=>{
-    DATA = {rankings:[],players:{},transactions:[]};
-    $("#dl-left").textContent = "Waiting for the first data update";
-    render();
-  });
+(async function start(){
+  // Links in confirmation and password-reset emails come back with the login in the address
+  const back = new URLSearchParams(location.hash.slice(1));
+  if (OPEN && back.get("access_token")) {
+    session = null;
+    saveSession(Object.fromEntries(back));
+    if (back.get("type")==="recovery") mode="newpass";
+    history.replaceState(null,"",location.pathname+"#account");
+    try { const u = await auth("GET","user",null,session.access_token); session.email=u.email; saveSession({...session,user:u}); } catch (e) { saveSession(null); }
+  } else if (back.get("error_description")) {
+    notice = {bad:true, text: back.get("error_description")+". Please request a new link."}; mode="forgot";
+    history.replaceState(null,"",location.pathname+"#account");
+  }
+  const paid = new URLSearchParams(location.search).get("checkout")==="success";
+  if (paid) history.replaceState(null,"",location.pathname+"#account");
+
+  try { DATA = previewData = await getJson("data/site.json"); }
+  catch (e) { DATA = {rankings:[],players:{},transactions:[]}; $("#dl-left").textContent = "Waiting for the first data update"; render(); return; }
+  if (OPEN && session) {
+    busy = true;
+    if (paid) notice = {text:"Payment received. Unlocking your account…"};
+    showCounts(); render();
+    await refreshMember();
+    // Stripe usually confirms within a second or two
+    for (let i=0; paid && session && !unlocked && i<10; i++) { await new Promise(r=>setTimeout(r,1500)); await refreshMember(); }
+    busy = false;
+    if (paid) notice = unlocked ? {text:"You're in. The full site is unlocked."} : {text:"Payment received, but it's taking longer than usual to unlock. Refresh this page in a minute."};
+  }
+  showCounts(); render();
+})();
 })();
 </script>
 </body>

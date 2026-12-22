@@ -1,0 +1,3 @@
+# The function checks logins itself, and Stripe's webhook has no login, so the gateway check is off.
+[functions.membership]
+verify_jwt = false
