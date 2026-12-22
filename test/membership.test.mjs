@@ -88,9 +88,10 @@ test("the free preview holds nothing past the top 10", () => {
 test("data moves to private storage once, then round-trips", async (t) => {
   const f = await startFake(); t.after(f.close);
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "milb-"));
-  const env = { ...process.env, SUPABASE_URL: f.base, SUPABASE_SECRET_KEY: "sb_secret_test", OUT_DIR: dir + "/priv", PUBLIC_DIR: dir + "/pub" };
+  const env = { ...process.env, SUPABASE_URL: f.base, SUPABASE_SECRET_KEY: " sb_secret_test_1234567890_abcdef\n", OUT_DIR: dir + "/priv", PUBLIC_DIR: dir + "/pub" };
   const go = (...a) => run(process.execPath, a, { env });
   await fs.mkdir(dir + "/pub");
+  await assert.rejects(run(process.execPath, ["scripts/private-data.mjs", "pull"], { env: { ...env, SUPABASE_SECRET_KEY: "whsec_abc" } }), /Stripe webhook secret/);
   const full = { rankings: [{ rank: 1, id: 1 }, { rank: 11, id: 11 }], players: {}, transactions: [], farm: [], teams: {} };
   for (const n of ["site", "players", "rankings-history", "farm-history", "player-ids", "rookie-status"]) await fs.writeFile(`${dir}/pub/${n}.json`, JSON.stringify(n === "site" ? full : [n]));
   await go("scripts/private-data.mjs", "pull"); await go("scripts/private-data.mjs", "push"); await go("scripts/build-preview.mjs");

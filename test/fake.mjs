@@ -16,7 +16,7 @@ export async function startFake({ siteDir, port = 0 } = {}) {
     };
     const json = () => JSON.parse(raw.toString() || "{}");
     const login = (user) => { user.token = "tok-" + randomUUID(); return { access_token: user.token, refresh_token: "ref-" + user.id, expires_in: 3600, user: { id: user.id, email: user.email } }; };
-    const admin = q.headers.apikey === "sb_secret_test";
+    const admin = /^sb_secret_test/.test(q.headers.apikey || "");
     try {
       if (p.startsWith("/functions/v1/membership/")) {
         const r = await handle(new Request(base + q.url, { method: q.method, headers: q.headers, body: ["GET", "HEAD", "OPTIONS"].includes(q.method) ? undefined : raw }), env);

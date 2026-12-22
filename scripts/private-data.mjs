@@ -4,8 +4,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const URL_ = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
-const KEY = process.env.SUPABASE_SECRET_KEY || "";
+const URL_ = (process.env.SUPABASE_URL || "").trim().replace(/\/$/, "");
+const KEY = (process.env.SUPABASE_SECRET_KEY || "").trim();
 const DIR = process.env.OUT_DIR || "private-data";
 const PUBLIC = process.env.PUBLIC_DIR || "site/data";
 const FILES = ["site.json", "players.json", "rankings-history.json", "farm-history.json", "player-ids.json", "rookie-status.json"];
@@ -13,7 +13,14 @@ if (!URL_ || !KEY) {
   console.error("Subscriptions aren't set up yet: add SUPABASE_URL and SUPABASE_SECRET_KEY under Settings > Secrets and variables > Actions. The live site was not changed.");
   process.exit(1);
 }
-const headers = { apikey: KEY, ...(KEY.startsWith("sb_") ? {} : { Authorization: `Bearer ${KEY}` }) };
+// Catch a wrong paste early, and say what it looks like without printing it
+const wrong = { sb_publishable_: "the Supabase publishable key", whsec_: "the Stripe webhook secret", sk_: "a Stripe key", rk_: "a Stripe key", pk_: "a Stripe key" };
+if (!/^sb_secret_[A-Za-z0-9_-]{20,}$/.test(KEY)) {
+  const kind = Object.entries(wrong).find(([p]) => KEY.startsWith(p))?.[1] || (/[•·*.…]{3}/.test(KEY) ? "a hidden key (dots instead of the real characters)" : KEY.startsWith("sb_secret_") ? "an incomplete Supabase secret key" : "something else");
+  console.error(`SUPABASE_SECRET_KEY should be the Supabase secret key that starts with sb_secret_, but it looks like ${kind}. Replace it under Settings > Secrets and variables > Actions. The live site was not changed.`);
+  process.exit(1);
+}
+const headers = { apikey: KEY };
 const at = (f) => `${URL_}/storage/v1/object/site-data/${f}`;
 
 async function pull() {
