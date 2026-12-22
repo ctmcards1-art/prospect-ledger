@@ -365,7 +365,7 @@ async function submitAuth(form){
     else {
       const r = mode==="signup" ? await auth("POST",`signup?redirect_to=${back}`,{email,password}) : await auth("POST","token?grant_type=password",{email,password});
       if (r.access_token) { saveSession(r); await refreshMember(); }
-      else { mode="signin"; notice={text:`Check ${email} for a link to confirm your account, then sign in.`}; }
+      else { mode="signin"; notice={text:`Check ${email} for a link to confirm your account (check junk inbox), then sign in.`}; }
     }
   } catch (e) {
     notice = {bad:true, text: e.code==="user_already_exists" ? "That email already has an account. Sign in instead." : e.code==="invalid_credentials" ? "That email and password don't match." : e.message};
