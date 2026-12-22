@@ -259,8 +259,8 @@ let wireRankedOnly = false;
 // ---------- Accounts and subscriptions ----------
 // Visitors only ever receive the free preview (data/site.json). The full data is in private storage,
 // and the server hands it over only to a signed-in account with a paid subscription. See README.
-const SUPABASE_URL = "";  // e.g. "https://abcd1234.supabase.co"
-const SUPABASE_KEY = "";  // the "publishable" key (safe to be public)
+const SUPABASE_URL = "https://llwtpvymswsiwitcmejh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_0al2rAsKnefXNuLQDQzixw_yeLt1sOJ";  // publishable key: safe to be public
 const PLANS = { yearly:["$30 / year","Save 16%"], monthly:["$2.99 / month","Billed monthly"] };
 const OPEN = !!(SUPABASE_URL && SUPABASE_KEY);
 let session = null, member = null, unlocked = false, previewData = null;
