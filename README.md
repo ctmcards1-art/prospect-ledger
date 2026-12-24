@@ -47,6 +47,8 @@ With `"auto": true` in `ranking-config.json`, every update scores every eligible
 Every player in affiliated minor league baseball is scored, at every level and age. Players are skipped only if they've graduated (more than `rookieAB` MLB at-bats or `rookieIP` MLB innings) or haven't qualified at any level, unless they're on an industry list.
 
 - **Qualifying at a level.** A level counts only if the player has at least `minAB` at-bats (hitters, default 25) or `minIP` innings (pitchers, default 5) there. A short call-up or rehab stint doesn't earn credit for the higher level; he's credited at the highest level where he qualified.
+- **Short stints.** Credit for the highest level builds up with playing time there and is full at `fullLevelPA` plate appearances (default 100) or `fullLevelIP` innings (default 25). Below that he gets a matching share of the step up from the level below.
+- **MLB performance.** Prospects who have been called up gain or lose points for how they played in the majors, using the numbers under `mlb`. Good play adds at most `maxGain`; poor play has no limit. If MLB stats can't be loaded, the update keeps the last good list.
 - **Injured players.** If this season's sample is under `fallbackPA` plate appearances / `fallbackIP` innings (defaults 100 and 30) and last season's was bigger, last season's stats are used.
 - Optional filters `maxAge` and `levels` can be added under `eligibility` to narrow the pool.
 

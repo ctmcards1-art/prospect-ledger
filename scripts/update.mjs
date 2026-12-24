@@ -5,6 +5,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const API = "https://statsapi.mlb.com/api/v1";
 const RANKINGS_FILE = process.env.RANKINGS || "rankings.csv";
@@ -264,6 +265,24 @@ async function loadAllMilb(season, teams) {
   log(`  Added ${added} rostered players with no ${season} stats yet`);
   return index;
 }
+// Everyone's MLB line for a season: playerId -> { hitting, pitching }. Used only for scoring.
+async function loadMlb(season) {
+  const out = {};
+  for (const group of ["hitting", "pitching"]) {
+    const splits = await bulkStats(season, 1, group);
+    log(`  MLB ${group} ${season}: ${splits.length} lines`);
+    const by = new Map();
+    for (const sp of splits) if (sp.player?.id) by.set(sp.player.id, [...(by.get(sp.player.id) || []), sp]);
+    for (const [id, list] of by) {
+      const total = list.find((x) => !x.team);
+      const stat = total ? total.stat : sumStats(group, list.map((x) => x.stat || {}));
+      (out[id] ||= {})[group] = group === "pitching" ? pitchLine(stat) : hitLine(stat);
+    }
+  }
+  if (!Object.keys(out).length) throw new Error(`no MLB stats came back for ${season}`);
+  return out;
+}
+
 // Turn a stored line back into raw counts so lines at several levels can be combined
 function toStat(x) {
   const l = x.line;
@@ -388,11 +407,32 @@ const LEVEL_NAMES = { ROK: "Rookie", A: "Single-A", "A+": "High-A", AA: "Double-
 const MILB_ORDER = ["ROK", "A", "A+", "AA", "AAA"];
 
 function publicFormula(cfg) {
-  return { weights: cfg.weights, typicalAge: cfg.typicalAge, eligibility: cfg.eligibility, size: cfg.size, guarantee: cfg.guarantee || [],
+  return { weights: cfg.weights, mlb: cfg.mlb || null, typicalAge: cfg.typicalAge, eligibility: cfg.eligibility, size: cfg.size, guarantee: cfg.guarantee || [],
     consensus: (cfg.consensus || []).map((c) => ({ label: c.label, source: c.source, boost: c.boost })) };
 }
 
-function scorePlayer(p, cons, cfg) {
+// How he played in the majors, compared with a typical big leaguer. Counts more the more he played.
+// Good play can add at most maxGain; there is no limit on what bad play costs.
+export function mlbPart(line, pitcher, cfg) {
+  const M = cfg.mlb;
+  if (!M || !line) return null;
+  let pts;
+  if (!pitcher) {
+    if (!line.pa) return null;
+    const ops = (parseFloat(line.obp) || 0) + (parseFloat(line.slg) || 0);
+    pts = ((ops - M.opsBase) * M.ops + ((line.bbPct ?? M.walkBase) - M.walkBase) * M.walk - ((line.kPct ?? M.strikeoutBase) - M.strikeoutBase) * M.strikeout)
+      * Math.min(1, line.pa / M.fullPA);
+  } else {
+    const ip = (line.outs || 0) / 3, er = line.er || 0;
+    if (!ip && !er) return null;
+    const kbb = ((line.kPct ?? M.kbbBase) - (line.bbPct ?? 0) - M.kbbBase) * M.kbb * Math.min(1, ip / M.fullIP);
+    // (typical ERA - his ERA) x innings, written so it still works when he didn't record an out
+    pts = kbb + ((M.eraBase * ip - 9 * er) * M.era) / Math.max(ip, M.fullIP);
+  }
+  return { pts: Math.min(M.maxGain, pts), pa: line.pa, ip: line.ip };
+}
+
+export function scorePlayer(p, cons, cfg, mlbLine = null) {
   const W = cfg.weights, T = cfg.typicalAge, E = cfg.eligibility || {};
   const pitcher = p.pos === "P";
   const own = p.byLevel.filter((b) => b.group === (pitcher ? "pitching" : "hitting") && MILB_ORDER.includes(b.level));
@@ -407,8 +447,15 @@ function scorePlayer(p, cons, cfg) {
   const top = levels[levels.length - 1];
   const L = own.length > 1 ? (p.total || own[own.length - 1].line) : own[0].line;
   const age = p.age ?? 22;
-  const lev = MILB_ORDER.indexOf(top) * W.level;
-  const ag = (T[top] - age) * W.age;
+  // Credit for his top level builds up with playing time there; until then he's partway up from the level below
+  const topRows = own.filter((b) => b.level === top);
+  const time = topRows.reduce((a, b) => a + (pitcher ? ipToOuts(b.line.ip) / 3 : b.line.pa || 0), 0);
+  const full = pitcher ? E.fullLevelIP : E.fullLevelPA;
+  const below = MILB_ORDER[MILB_ORDER.indexOf(top) - 1];
+  const share = below && full ? Math.min(1, time / full) : 1;
+  const lev = (MILB_ORDER.indexOf(top) - (1 - share)) * W.level;
+  const typical = below ? T[below] + share * (T[top] - T[below]) : T[top];
+  const ag = (typical - age) * W.age;
   let prod;
   if (!pitcher) {
     const ops = (parseFloat(L.obp) || 0) + (parseFloat(L.slg) || 0);
@@ -419,10 +466,11 @@ function scorePlayer(p, cons, cfg) {
     prod = (((L.kPct ?? 22) - (L.bbPct ?? 9) - W.kbbBase) * W.kbb + (W.eraBase - (parseFloat(L.era) || 4.5)) * W.era) * Math.min(1, ip / W.fullIP) - W.pitcherRisk;
   }
   const boost = cons ? cons.boost : 0;
+  const mlb = mlbPart(mlbLine, pitcher, cfg);
   const sg = (v) => (v >= 0 ? "+" : "\u2212") + Math.abs(v).toFixed(2);
   return {
-    score: lev + ag + prod + boost, top, pitcher, L, short,
-    detail: `Level ${lev.toFixed(2)} (${LEVEL_NAMES[top]}) \u00b7 Age ${sg(ag)} \u00b7 Production ${sg(prod)} \u00b7 Consensus ${sg(boost)} (${cons ? cons.label : "not on a list"})`,
+    score: lev + ag + prod + boost + (mlb ? mlb.pts : 0), top, pitcher, L, short,
+    detail: `Level ${lev.toFixed(2)} (${LEVEL_NAMES[top]}${share < 1 ? `, ${Math.round(share * 100)}% credit` : ""}) \u00b7 Age ${sg(ag)} \u00b7 Production ${sg(prod)}${mlb ? ` \u00b7 MLB ${sg(mlb.pts)} (${pitcher ? `${mlb.ip} IP` : `${mlb.pa} PA`})` : ""} \u00b7 Consensus ${sg(boost)} (${cons ? cons.label : "not on a list"})`,
   };
 }
 
@@ -443,7 +491,7 @@ async function rookieStatus(ids, cache) {
   for (let i = 0; i < todo.length; i += 8) await Promise.all(todo.slice(i, i + 8).map(one));
 }
 
-async function autoRank(cfg, pool, notes, prevPool = null, prevLabel = "") {
+async function autoRank(cfg, pool, notes, prevPool = null, prevLabel = "", mlbNow = {}, mlbPrev = {}) {
   const E = cfg.eligibility;
   const byName = new Map();
   for (const p of Object.values(pool)) { const k = norm(p.name); byName.set(k, [...(byName.get(k) || []), p]); }
@@ -472,12 +520,15 @@ async function autoRank(cfg, pool, notes, prevPool = null, prevLabel = "") {
   for (const p of Object.values(pool)) {
     const cons = consOf.get(p.id) || null;
     if (!cons && E.maxAge != null && (p.age ?? 99) > E.maxAge) continue;
-    let sc = scorePlayer(p, cons, cfg), src = p;
+    const grp = p.pos === "P" ? "pitching" : "hitting";
+    const mlb = mlbNow[p.id]?.[grp] || null;
+    let sc = scorePlayer(p, cons, cfg, mlb), src = p;
     // Barely played this season (injury, late signing): use last season if it was a real sample
     if (small(sc) && prevPool?.[p.id]) {
       const q = { ...prevPool[p.id], age: (p.age ?? prevPool[p.id].age) - 1, pos: p.pos || prevPool[p.id].pos };
-      const sq = scorePlayer(q, cons, cfg);
-      if (sq && enough(sq) && (!sc || sc.short || size(sq) > size(sc)) && !small(sq)) { sc = { ...sq, detail: `${sq.detail} \u00b7 ${prevLabel} stats (little or no time this season)` }; src = q; fromPrev++; }
+      // This season's MLB play still counts; only if he had none does last season's
+      const sq = scorePlayer(q, cons, cfg, mlb || mlbPrev[p.id]?.[grp] || null);
+      if (sq && enough(sq) && (!sc || sc.short || size(sq) > size(sc)) && !small(sq)) { sc = { ...sq, detail: `${sq.detail} \u00b7 ${prevLabel} stats (little or no minor league time this season)` }; src = q; fromPrev++; }
     }
     if (!sc) continue;
     if (!cons && !enough(sc)) continue;
@@ -622,12 +673,20 @@ async function main() {
       try { pool = await loadAllMilb(rankSeason, teams); log(`Ranking on ${rankSeason} stats (${Object.keys(pool).length} players)`); }
       catch (e) { warn(`Could not load ${rankSeason} stats for ranking: ${e.message}`); pool = null; }
     }
+    // Without MLB stats the call-ups would be scored wrong, so keep the last good list instead
+    let mlbNow = {}, mlbPrev = {};
+    if (pool && cfg.mlb) {
+      try { mlbNow = await loadMlb(rankSeason); }
+      catch (e) { warn(`Could not load ${rankSeason} MLB stats: ${e.message}`); pool = null; }
+      try { if (pool) mlbPrev = await loadMlb(rankSeason - 1); }
+      catch (e) { warn(`Could not load ${rankSeason - 1} MLB stats: ${e.message}`); }
+    }
     if (pool) {
       const notes = parseCsv(await fs.readFile(NOTES_FILE, "utf8").catch(() => ""));
       let prevPool = null;
       try { prevPool = await loadAllMilb(rankSeason - 1, teams); log(`Loaded ${rankSeason - 1} stats for players who barely played in ${rankSeason}`); }
       catch (e) { warn(`Could not load ${rankSeason - 1} stats: ${e.message}`); }
-      const res = await autoRank(cfg, pool, notes, prevPool, String(rankSeason - 1));
+      const res = await autoRank(cfg, pool, notes, prevPool, String(rankSeason - 1), mlbNow, mlbPrev);
       ranked = res.ranked; teamLists = res.teams;
       formulaInfo = { ...publicFormula(cfg), rankSeason, calculated: isoDate(TODAY) };
       log(`Auto-ranked ${ranked.length} players from the formula`);
@@ -726,4 +785,4 @@ async function main() {
   log(`Wrote ${outFile}: ${rankings.length} ranked, ${Object.keys(players).length} players, ${transactions.length} transactions`);
 }
 
-main().catch((e) => { console.error("[ledger] Update failed:", e); process.exit(1); });
+if (import.meta.url === pathToFileURL(process.argv[1] || "").href) main().catch((e) => { console.error("[ledger] Update failed:", e); process.exit(1); });

@@ -19,6 +19,21 @@
     "fullPA": 400,
     "fullIP": 90
   },
+  "mlb": {
+    "ops": 12,
+    "opsBase": 0.72,
+    "walk": 0.06,
+    "walkBase": 8.5,
+    "strikeout": 0.06,
+    "strikeoutBase": 22,
+    "kbb": 0.15,
+    "kbbBase": 13.5,
+    "era": 0.375,
+    "eraBase": 4.15,
+    "fullPA": 150,
+    "fullIP": 50,
+    "maxGain": 1
+  },
   "typicalAge": {
     "ROK": 19.5,
     "A": 20.5,
@@ -29,6 +44,8 @@
   "eligibility": {
     "minAB": 25,
     "minIP": 5,
+    "fullLevelPA": 100,
+    "fullLevelIP": 25,
     "fallbackPA": 100,
     "fallbackIP": 30,
     "rookieAB": 130,
